@@ -490,6 +490,7 @@ svg.scn .lbl{font-family:"Comic Sans MS","Chalkboard SE","Arial Rounded MT Bold"
  .vcc .emo{font-size:calc(var(--u)*1.3)}
 }
 @media (max-height:620px) and (max-aspect-ratio:13/10){.opt{min-height:calc(var(--u)*2.8)}.sv-en{font-size:calc(var(--u)*1.2)}}
+#dkClass,#dkGroup,#dkDaily{display:none!important}
 </style>
 </head>
 <body>
@@ -591,13 +592,32 @@ function zhSpoken(s){return String(s).replace(/數綿羊/g,'鼠綿羊').replace(
   .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}️‍①②③④⑤⑥○✕✔]/gu,'').replace(/＿+|_{2,}/g,'空格').replace(/\s+/g,' ')}
 function enSpoken(s){return String(s).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}️‍]/gu,'').replace(/—/g,', ').replace(/_{2,}/g,' blank ').replace(/\s+/g,' ')}
 // vEn：一般英文聲音；vGirl：說故事用的英文女聲（再把音調調高，聽起來像外國小女孩）；vZh：國語聲音
+
+/* ===== Google 語音（錄好的 mp3：英文 Chirp3-HD 女聲、中文 WaveNet 女聲；沒錄到的句子才用手機語音） ===== */
+const GV2={dir:'../audio-english/audio/story-promised-baby/',man:null,el:null,cur:null,bad:{},tm:0,
+ key(s){let x=0x811c9dc5;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,0x01000193)>>>0}return ('0000000'+x.toString(16)).slice(-8)},
+ load(){if(GV2.man)return;GV2.man={};try{fetch(GV2.dir+'manifest.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.keys)j.keys.forEach(k=>GV2.man[k]=1)}).catch(()=>{})}catch(e){}},
+ find(text,en){const k=GV2.key((en?'en':'zh')+'|'+String(text).trim());return GV2.man&&GV2.man[k]&&!GV2.bad[k]?k:null},
+ unlock(){try{if(!GV2.el){GV2.el=new Audio();GV2.el.preload='auto'}if(GV2.cur)return;const a=GV2.el;a.muted=true;a.src='data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';const p=a.play();if(p&&p.then)p.then(()=>{a.pause();a.muted=false}).catch(()=>{a.muted=false});else a.muted=false}catch(e){}},
+ stop(){clearTimeout(GV2.tm);GV2.cur=null;const a=GV2.el;if(a){try{a.onended=a.onerror=a.onplaying=null;a.pause()}catch(e){}}},
+ play(k,rate,onStart,done,fail){GV2.stop();if(!GV2.el)GV2.el=new Audio();const a=GV2.el,me={};GV2.cur=me;a.muted=false;let ok=false;
+  try{a.preservesPitch=true;a.mozPreservesPitch=true;a.webkitPreservesPitch=true}catch(e){}
+  const bad=()=>{if(GV2.cur!==me)return;GV2.bad[k]=1;GV2.stop();fail()};
+  a.onplaying=()=>{if(GV2.cur!==me||ok)return;ok=true;clearTimeout(GV2.tm);onStart&&onStart()};
+  a.onended=()=>{if(GV2.cur!==me)return;GV2.cur=null;done()};a.onerror=bad;
+  const r=Math.max(.6,Math.min(1.5,rate));a.src=GV2.dir+k+'.mp3';a.playbackRate=r;try{a.defaultPlaybackRate=r}catch(e){}
+  GV2.tm=setTimeout(()=>{if(!ok)bad()},8000);try{const p=a.play();if(p&&p.catch)p.catch(bad)}catch(e){bad()}}};
+GV2.load();
+document.addEventListener('pointerdown',()=>GV2.unlock(),{capture:true});
+document.addEventListener('touchend',()=>GV2.unlock(),{capture:true});
 const TTS={ok:'speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined',gen:0,vEn:null,vGirl:null,vZh:null,
   // 停止語音；如果剛剛有在唸，記下停止的時間（Safari 剛停完馬上再唸會沒有聲音，要等一下）
-  stop(){try{if(this.ok&&(speechSynthesis.speaking||speechSynthesis.pending))this.cut=Date.now()}catch(e){}this.gen++;try{this.ok&&speechSynthesis.cancel()}catch(e){}},
+  stop(){GV2.stop();try{if(this.ok&&(speechSynthesis.speaking||speechSynthesis.pending))this.cut=Date.now()}catch(e){}this.gen++;try{this.ok&&speechSynthesis.cancel()}catch(e){}},
   est(t,en){return Math.max(450,String(t).length*(en?78:260)/S.rate)},
   // 唸一段話：en=英文、girl=用小女孩的聲音（只有說故事用）、onB=唸到哪個字的通知、rm=速度倍數
   one(text,en,gen,done,onB,rm,girl,_try){
     if(gen!==this.gen)return;
+    if(!_try){const k=GV2.find(text,en);if(k){let fin=false;const f=()=>{if(fin)return;fin=true;done&&done()};GV2.play(k,S.rate*(rm||1)/0.6,()=>{TTS.fail=0;onB&&onB(-1)},()=>{if(gen===this.gen)f()},()=>{if(gen===this.gen){fin=true;this.one(text,en,gen,done,onB,rm,girl,1)}});return}}
     let fin=false;const f=()=>{if(fin)return;fin=true;clearTimeout(tm);done&&done()};
     const est=this.est(text,en)/(rm||1);
     const tm=setTimeout(f,est*1.8+1400);
@@ -668,7 +688,7 @@ function speakSeq(items,onAll,gap){
   if(busy||Date.now()-(TTS.cut||0)<400)setTimeout(()=>{if(gen===TTS.gen)next()},220);else next();   // Safari 要等一下，不然新的話會被吃掉
 }
 function sayEn(w,then){speakSeq([{t:w,en:true}],then)}
-function hush(){try{if(TTS.ok){if(!IOS)speechSynthesis.pause();speechSynthesis.cancel()}}catch(e){}}
+function hush(){GV2.stop();try{if(TTS.ok){if(!IOS)speechSynthesis.pause();speechSynthesis.cancel()}}catch(e){}}
 function spPause(){
   SP.paused=true;document.body.classList.add('sp-paused');if(!CLK.paused){CLK.paused=true;SP.frz=true}
   const c=SP.cur;if(c){c.ep++;c.waiting=true;c.hl&&c.hl.kill()}hush();
@@ -1301,13 +1321,8 @@ function L8(){const ws=shuffle(GV).slice(0,4);return {key:'L8'+ws.map(v=>v.w).so
 
 const LV=[
  {id:1,ic:'🎧',name:'聽一聽，選圖片',sub:'聽英文單字',mk:[[1,L1]],oc:'#ff6b6b'},
- {id:2,ic:'👀',name:'看圖片，選英文',sub:'看圖說英文',mk:[[1,L2]],oc:'#ffd43b'},
- {id:3,ic:'🃏',name:'配對遊戲',sub:'英文配圖片',mk:[[1,L8]],n:3,oc:'#4dabf7'},
- {id:4,ic:'🔤',name:'拼拼看',sub:'一個一個字母',mk:[[1,()=>L3(true)],[2,()=>L3(false)]],oc:'#da77f2'},
- {id:5,ic:'📖',name:'故事句子',sub:'聽句子選圖片',mk:[[1,L4]],oc:'#ff922b'},
- {id:6,ic:'🧩',name:'填填看',sub:'句子少一個字',mk:[[1,L5]],oc:'#69db7c'},
- {id:7,ic:'⭕',name:'對還是不對',sub:'想一想故事',mk:[[1,L6]],oc:'#f783ac'},
- {id:8,ic:'🔢',name:'故事排順序',sub:'先發生什麼事',mk:[[1,()=>L7(true)],[2,()=>L7(false)]],n:4,oc:'#3bc9db'}
+ {id:2,ic:'📖',name:'故事句子',sub:'聽句子選圖片',mk:[[1,L4]],oc:'#ff922b'},
+ {id:3,ic:'🔢',name:'故事排順序',sub:'先發生什麼事',mk:[[1,()=>L7(true)],[2,()=>L7(false)]],n:4,oc:'#3bc9db'}
 ];
 const BOSS={id:LV.length+1,ic:'🌟',name:'跟著星星走',sub:'找到小寶寶耶穌'};
 const ALLLV=LV.concat([BOSS]);
@@ -1348,16 +1363,17 @@ function nextFloor(){for(let i=1;i<=LV.length;i++)if(!S.done[i])return i;return 
 function renderHome(){
   const nx=nextFloor(),all=S.done[BOSS.id];
   const st=id=>{const done=!!S.done[id],isNext=id===nx,locked=!S.unlockAll&&!done&&!isNext&&id>nx&&nx!==0;return {done,isNext,locked,mark:done?starsTxt(S.stars[id]||1):locked?'🔒':'▶'}};
-  $('#pathGrid').innerHTML=LV.map(lv=>{const k=st(lv.id);
+  $('#pathGrid').innerHTML=`<button class="stone storyfl" id="flStory"><span class="sn">📖</span><span class="si">🎧</span><span class="sm">第一步：先聽故事<small>故事教室，聽英文故事</small></span><span class="ss">▶</span></button>`+LV.map(lv=>{const k=st(lv.id);
     return `<button class="stone ${k.done?'done':''} ${k.isNext?'next':''} ${k.locked?'lock':''}" data-id="${lv.id}"><span class="sn">${lv.id}</span><span class="si">${lv.ic}</span><span class="sm">${lv.name}<small>${lv.sub}</small></span><span class="ss">${k.mark}</span></button>`}).join('');
   const kb=st(BOSS.id);
   $('#pathBoss').innerHTML=`<button class="stone boss ${kb.done?'done':''} ${kb.isNext?'next':''} ${kb.locked?'lock':''}" data-id="${BOSS.id}"><span class="bm"><svg viewBox="0 0 100 100">${mangerG(all?1:0)}</svg></span><span class="sm">🌟 跟著星星走<small>${all?'找到小耶穌了！':'走到小耶穌身邊'}</small></span><span class="ss">${kb.mark}</span></button>`;
   const n=LV.filter(lv=>S.done[lv.id]).length;$('#homeSub').textContent=all?'找到小耶穌了！Merry Christmas!':n?`星星小路走了 ${n} 步`:'沿著星星小路，走到小耶穌身邊';
   $$('#path .stone').forEach(b=>b.onclick=()=>{
-    if(!guard(350))return;const id=+b.dataset.id;
+    if(!guard(350))return;if(b.id==='flStory')return;const id=+b.dataset.id;
     if(b.classList.contains('lock')){SFX.bad();toast('先走完前面那一步喔');speakSeq(['先走完前面那一步喔']);return}
     startFloor(id);
   });
+  {const fs=$('#flStory');if(fs)fs.onclick=e=>{e.stopPropagation();if(guard(350))openClass()}}
 }
 function setHud(h){$('#hud').innerHTML=h||''}
 function mkQs(lv){const n=lv.n||S.count;let qs=buildQs(lv,n,SEEN);if(qs.length<n){SEEN.clear();qs=buildQs(lv,n,SEEN)}return qs}
@@ -1394,7 +1410,7 @@ function bossHud(n,max){return '<span>'+Array.from({length:max},(_,i)=>i<n?'⭐'
 function startBoss(){
   RUNTOK++;RUN={kind:'boss',hit:0,max:8};levelScreen();
   introCard('🌟','跟著星星走','答對一題，星星就亮一顆',()=>{
-    const gens=[L1,L2,L4,L5,L6,()=>L3(false),L4,L5];let qs=gens.map(g=>tryMake(g,SEEN)).filter(Boolean);
+    const gens=[L1,L4,L1,L4,L1,L4,L1,L4];let qs=gens.map(g=>tryMake(g,SEEN)).filter(Boolean);
     if(qs.length<6){SEEN.clear();qs=gens.map(g=>tryMake(g,SEEN)).filter(Boolean)}
     RUN.max=qs.length;setHud(bossHud(0,RUN.max));
     qmStart(qs,{host:$('#qwrap'),maxTries:2,
@@ -1412,7 +1428,7 @@ function endBoss(res){
 }
 /* ---------- 今日挑戰 ---------- */
 const DKEY='jesus2-daily-v1';
-function dailyQuestion(){return withSeed(dayKey(),()=>{let q=null;for(let t=0;t<6&&!q;t++)q=tryMake(pick([L4,L5,L6,L2]),null);return q})}
+function dailyQuestion(){return withSeed(dayKey(),()=>{let q=null;for(let t=0;t<6&&!q;t++)q=tryMake(pick([L1,L4]),null);return q})}
 function startDaily(){
   const dt=new Date(),ds=`${dt.getMonth()+1}月${dt.getDate()}日`;RUNTOK++;RUN={kind:'daily'};levelScreen();
   const play=()=>{const q=dailyQuestion();introCard('📅',`今日挑戰　${ds}`,'每天一題英文',()=>qmStart([q],{host:$('#qwrap'),maxTries:2,onEnd:res=>endDaily(res[0],ds)}),`今日挑戰，${dt.getMonth()+1}月${dt.getDate()}日。每天只有一題，來試試看。`)};
@@ -1452,7 +1468,7 @@ function teamStrip(sc,cur){const n=GCFG.teams,el=$('#teams');el.classList.remove
   el.innerHTML=Array.from({length:n},(_,i)=>`<div class="team ${i===cur?'cur':''}" style="background:${TEAMS[i].c}"><span>${TEAMS[i].e}</span><b>${sc[i]}</b><span class="gf">${'🎁'.repeat(Math.min(sc[i],10))}</span></div>`).join('')}
 function startGroup(){
   const n=GCFG.teams,total=n*GCFG.rounds;RUNTOK++;RUN={kind:'group',score:Array(n).fill(0)};go('level');setHud('');
-  const gens={word:[L1,L2],story:[L4,L5,L6],all:[L1,L2,L4,L5,L6]}[GCFG.range];
+  const gens={word:[L1],story:[L4],all:[L1,L4]}[GCFG.range];
   let qs=[];for(let i=0;i<total;i++){let q=tryMake(pick(gens),SEEN);if(!q){SEEN.clear();q=tryMake(pick(gens),SEEN)}q&&qs.push(q)}
   qs.forEach((q,i)=>{q.say=[{t:`輪到${TEAMS[i%n].n}。`}].concat(q.say)});
   teamStrip(RUN.score,0);
@@ -1707,6 +1723,8 @@ function openSettings(){
    <div class="row"><span>樓層鎖（老師用）</span></div>
    <div class="seg" id="lockSeg"><button class="btn ${!S.unlockAll?'sel':''}" data-v="0">一層一層</button><button class="btn ${S.unlockAll?'sel':''}" data-v="1">全部打開</button></div>
    <div class="row"><span>點數（老師用）</span><button class="btn r" id="ptReset">點數歸零</button></div>
+   <div class="row"><span>老師上課用</span></div>
+   <div class="seg"><button class="btn" id="setGroup">👥 小組競賽</button><button class="btn" id="setDaily">📅 今日挑戰</button></div>
    <button class="btn g big" id="setOk">好了</button>`;
   syncVoice();spSync();
   $$('#setBody .vbtn').forEach(b=>b.onclick=toggleVoice);
@@ -1716,6 +1734,8 @@ function openSettings(){
     if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='再按一次，確定歸零';speakSeq(['再按一次，點數就會清掉。']);return}
     PT.d.pts=0;PT.d.own=[];PT.d.wear=null;ptSave();ptRefresh();b.textContent='已經歸零';speakSeq(['點數已經歸零。'])};
   $('#setOk').onclick=()=>{TTS.stop();closeOv();renderHome()};
+  $('#setGroup').onclick=()=>{if(!guard(350))return;TTS.stop();closeOv();openGroupSetup()};
+  $('#setDaily').onclick=()=>{if(!guard(350))return;TTS.stop();closeOv();startDaily()};
   showOv('ovSet');
 }
 function pauseGame(){
