@@ -558,7 +558,7 @@ svg.scn .lbl{font-family:"Comic Sans MS","Chalkboard SE","Arial Rounded MT Bold"
    上帝應許的小寶寶｜英文故事 The Promised Baby（以賽亞的預言、耶穌誕生、耶穌奇妙的名字）
    ---------------------------------------------------------------------
    畫面：封面 → 首頁（星星小路，一步一步玩）→ 遊戲／故事教室／結果
-   故事教室：說故事（先唸完英文，再唸完中文）、單字卡、跟我唸、聖經金句（以賽亞書 9:6、路加福音 2:14）
+   故事教室：說故事（先唸完英文，再一頁一頁中英一起說）、單字卡、跟我唸、聖經金句（以賽亞書 9:6、路加福音 2:14）
    語音：英文用一般的英文聲音，中文用國語聲音
    遊戲：只考簡單的單字（不考人名），每題、每個選項都會唸出來
    獎勵：點數、角色、商店都只在畫面上，不需要列印
@@ -1168,19 +1168,25 @@ function rMC(q,host,ctx){
   const ob=$('.opts',host);
   const bs=q.opts.map((o,k)=>{const b=document.createElement('button');b.className='opt c'+(k%4)+(o.pic?' pic':'');b.innerHTML=`<span class="nb">${NB[k]}</span>${o.h}`;ob.appendChild(b);return b});
   const hot=k=>bs.forEach((b,j)=>b.classList.toggle('hot',j===k));
-  let done=false;
-  const read=()=>{if(done)return;const it=q.say.slice();
+  let done=false,tmo=null;
+  // 題目和選項唸完後，5 秒都沒有點，就自動出答案
+  const arm=()=>{clearTimeout(tmo);if(!done)tmo=later(autoAns,5000)};
+  const autoAns=()=>{if(done||!bs[0].isConnected)return;if(SP.cur&&SP.cur.gen===TTS.gen){tmo=later(autoAns,1500);return}
+    done=true;TTS.stop();hot(-1);bs[q.ans].classList.add('ok');bs.forEach((x,j)=>j!==q.ans&&x.classList.add('off'));
+    setFb(host,'⏰ 答案是 '+NB[q.ans]+(q.fbh?'　'+q.fbh:''),'bad');
+    afterAnswer(ctx,false,true,[{t:'時間到了，答案是第'+NUMZH[q.ans+1]+'個。'}].concat(INSTR_GOOD(q)))};
+  const read=()=>{if(done)return;clearTimeout(tmo);const it=q.say.slice();
     if(!q.noOptRead){it.push({t:'選項是：'});q.opts.forEach((o,k)=>{it.push({t:'第'+NUMZH[k+1]+'個',on:()=>hot(k),gap:150});o.say.forEach(x=>it.push(x))})}
-    speakSeq(it,()=>hot(-1),350)};
+    speakSeq(it,()=>{hot(-1);arm()},350)};
   ctx.replay=()=>{if(done)return;read()};
   bs.forEach((b,k)=>b.onclick=()=>{
-    if(done||CLK.paused||!guard(300))return;TTS.stop();hot(-1);
+    if(done||CLK.paused||!guard(300))return;clearTimeout(tmo);TTS.stop();hot(-1);
     if(k===q.ans){done=true;b.classList.add('ok');bs.forEach((x,j)=>j!==k&&x.classList.add('off'));SFX.ok();confetti(10);
       setFb(host,'⭕ '+(q.fbh||'答對了！'),'ok');afterAnswer(ctx,ctx.tries()===0,false,[sayP()].concat(INSTR_GOOD(q)))}
     else{b.classList.add('no','off');SFX.bad();
       if(ctx.wrong()){done=true;bs[q.ans].classList.add('ok');bs.forEach((x,j)=>j!==q.ans&&x.classList.add('off'));
         setFb(host,'正確答案是 '+NB[q.ans]+(q.fbh?'　'+q.fbh:''),'bad');afterAnswer(ctx,false,true,[{t:'沒關係，正確答案是第'+NUMZH[q.ans+1]+'個。'}].concat(INSTR_GOOD(q)))}
-      else{setFb(host,'再想一想 🤔','bad');speakSeq([{t:'再想一想。'}].concat(q.hint||q.say.filter(x=>x.en)))}}
+      else{setFb(host,'再想一想 🤔','bad');speakSeq([{t:'再想一想。'}].concat(q.hint||q.say.filter(x=>x.en)),arm)}}
   });
   later(read,400);
 }
@@ -1253,24 +1259,22 @@ const REND={mc:rMC,spell:rSpell,order:rOrder,match:rMatch};
 
 /* ================= 出題 ================= */
 // 英文遊戲只考簡單的單字（人名不考）；單字卡還是可以看全部的字
-const GV=[
- {w:'baby',zh:'小寶寶',e:'@baby'},
- {w:'star',zh:'星星',e:'@star'},
- {w:'sky',zh:'天空',e:'@sky'},
- {w:'love',zh:'愛',e:'@love'},
- {w:'world',zh:'世界',e:'@world'},
- {w:'happy',zh:'快樂的',e:'@happy'},
- {w:'safe',zh:'安全的',e:'@safe'},
- {w:'secret',zh:'祕密',e:'@secret'},
- {w:'boy',zh:'男孩',e:'@boy'},
- {w:'peace',zh:'平安',e:'@peace'}
+const GV=[ // 都是短、簡單、圖片一看就懂的字
+ {w:'baby',zh:'小寶寶',e:'👶'},
+ {w:'star',zh:'星星',e:'⭐'},
+ {w:'angel',zh:'天使',e:'👼'},
+ {w:'sheep',zh:'綿羊',e:'🐑'},
+ {w:'boy',zh:'男孩',e:'👦'},
+ {w:'night',zh:'晚上',e:'🌙'},
+ {w:'heart',zh:'心',e:'❤️'},
+ {w:'gift',zh:'禮物',e:'🎁'}
 ];
 const others=(t,n)=>shuffle(GV.filter(v=>v!==t&&v.e!==t.e)).slice(0,n);
 function L1(){ // 聽英文選圖片
   const t=pick(GV),opts=shuffle([t,...others(t,3)]);
   return {key:'L1'+t.w,type:'mc',instr:'🎧 聽英文，選圖片',stem:`<button class="sbtn huge" data-en="${esc(t.w)}">🔊</button><span class="zhs">按喇叭，可以再聽一次</span>`,
     say:[{t:'聽一聽，這個英文是什麼？'},{t:t.w,en:true,rm:.8},{t:t.w,en:true}],
-    opts:opts.map(v=>({h:ic(v.e,'big'),say:[{t:v.zh}]})),ans:opts.indexOf(t),fbh:`<span class="ens">${esc(t.w)}</span> ${esc(t.zh)}`,
+    opts:opts.map(v=>({h:ic(v.e,'big')+`<span style="display:block;font-size:clamp(16px,2.6vh,24px);font-weight:bold;color:#333">${esc(v.zh)}</span>`,say:[{t:v.zh}]})),ans:opts.indexOf(t),fbh:`<span class="ens">${esc(t.w)}</span> ${esc(t.zh)}`,
     good:[{t:t.w,en:true},{t:'就是'+t.zh+'。'}]};
 }
 function L2(){ // 看圖選英文
@@ -1280,7 +1284,7 @@ function L2(){ // 看圖選英文
     opts:opts.map(v=>({h:`<span class="ew">${esc(v.w)}</span>`,say:[{t:v.w,en:true}]})),ans:opts.indexOf(t),fbh:`<span class="ens">${esc(t.w)}</span> ${esc(t.zh)}`,
     good:[{t:t.w,en:true},{t:t.zh+'。'}]};
 }
-const SPELL=GV.filter(v=>v.w.length<=5); // 拼字只考簡單的短字
+const SPELL=GV.filter(v=>v.w.length<=5); // 拼字只考簡單的短字 // 拼字只考簡單的短字
 function L3(ghost){const t=pick(SPELL);return {key:'L3'+t.w+ghost,type:'spell',w:t.w,zh:t.zh,e:t.e,ghost}}
 function L4(){ // 聽故事句子選圖片（用一頁一句的短句）
   const p=rnd(1,LASTP),os=shuffle([p,...shuffle([...Array(LASTP).keys()].map(i=>i+1).filter(i=>i!==p)).slice(0,3)]);
@@ -1290,14 +1294,14 @@ function L4(){ // 聽故事句子選圖片（用一頁一句的短句）
     good:[{t:STORY[p].cap,en:true},{t:'意思是：'+STORY[p].cz}]};
 }
 const FILL=[ // 句子填空：答案都是簡單的單字
- {s:'The ____ was dark.',a:'world',zh:'世界黑漆漆的。'},
- {s:'God told Isaiah a ____.',a:'secret',zh:'上帝告訴以賽亞一個祕密。'},
- {s:'A special baby ____ is coming.',a:'boy',zh:'一個特別的小男嬰要來了。'},
  {s:'He started out as a tiny ____.',a:'baby',zh:'他一開始只是個小小嬰兒。'},
- {s:'The ____ lit up.',a:'sky',zh:'天空亮起來了。'},
- {s:'He keeps us ____.',a:'safe',zh:'他保護我們，讓我們很安全。'},
- {s:'He makes our hearts ____.',a:'happy',zh:'他讓我們的心很快樂。'},
- {s:'He is our Prince of ____.',a:'peace',zh:'他是和平的君。'}
+ {s:'A special baby ____ is coming.',a:'boy',zh:'一個特別的小男嬰要來了。'},
+ {s:'A bright ____ was in the sky.',a:'star',zh:'天上有一顆亮亮的星星。'},
+ {s:'An ____ came to the shepherds.',a:'angel',zh:'天使來到牧羊人那裡。'},
+ {s:'The shepherds were with their ____.',a:'sheep',zh:'牧羊人和他們的綿羊在一起。'},
+ {s:'It was a dark ____.',a:'night',zh:'那是一個黑黑的夜晚。'},
+ {s:'Jesus is God\'s ____ to us.',a:'gift',zh:'耶穌是上帝給我們的禮物。'},
+ {s:'He makes our ____ happy.',a:'heart',zh:'他讓我們的心很快樂。'}
 ];
 function L5(){
   const i=rnd(0,FILL.length-1),f=FILL[i],t=GV.find(v=>v.w===f.a),opts=shuffle([t,...others(t,2)]);
@@ -1527,7 +1531,7 @@ function storyView(st){
    <div class="ctl ctl2"><button class="btn b" id="svAgain">🔁 再聽一次</button><button class="btn g" id="svNext">下一頁 ▶</button></div></div>
    <div class="opt3"><button class="btn" id="svOz"></button><button class="btn" id="svOr"></button><button class="btn" id="svOa"></button><button class="btn" id="svOt"></button></div></div>`;
   const syncOpt=()=>{$('#svOz').textContent='圖下文字：'+(CL.showZh?'顯示':'藏起來');$('#svOz').classList.toggle('on',CL.showZh);
-    $('#svOr').textContent=CL.mode==='all'?'唸法：先英文再中文':'唸法：每頁英＋中';$('#svOr').classList.add('on');
+    $('#svOr').textContent=CL.mode==='all'?'唸法：先英文，再中英':'唸法：每頁英＋中';$('#svOr').classList.add('on');
     $('#svOa').textContent='自動翻頁：'+(CL.auto?'開':'關');$('#svOa').classList.toggle('on',CL.auto);
     $('#svOt').textContent='圖片標籤：'+(CL.tags?'開':'關');$('#svOt').classList.toggle('on',CL.tags);$('#svScene').classList.toggle('notag',!CL.tags)};
   CL.syncOpt=syncOpt;syncOpt();
@@ -1538,7 +1542,7 @@ function storyView(st){
   $('#svOt').onclick=()=>{CL.tags=!CL.tags;syncOpt();SFX.tap()};
   $('#svSel').onchange=()=>svShow(+$('#svSel').value);
   $('#svAgain').onclick=()=>{if(!guard(400))return;spUnpause();svShow(CL.pg)};
-  // 下一頁；最後一頁時：英文唸完→換中文從頭唸，中文也唸完→從頭再聽英文
+  // 下一頁；最後一頁時：英文唸完→從頭中英一起說，中英也唸完→從頭再聽英文
   $('#svNext').onclick=()=>{if(!guard(400))return;spUnpause();
     if(CL.pg<LASTP)return svShow(CL.pg+1);
     if(CL.mode==='all'&&CL.phase==='en')return svShow(0,'zh');
@@ -1556,10 +1560,10 @@ function svScrubSetup(){
   const box=$('#svScrubBox');if(!box)return;
   const n=STORY.length,N=svSteps(),pct=k=>k/(N-1)*100,two=CL.mode==='all';
   box.innerHTML=`<div class="scr-row"><button class="btn scr-arr" id="svBack" aria-label="上一頁">◀</button><div class="scrub"><div class="scr-track">${two?`<i class="scr-half" style="left:0;width:${pct(n-.5)}%"></i><i class="scr-half zh" style="left:${pct(n-.5)}%;right:0"></i>`:''}<i class="scr-fill" id="svFill"></i>${Array.from({length:N},(_,k)=>`<b class="scr-tick${two&&k===n?' mid':''}" style="left:${pct(k)}%"></b>`).join('')}</div><input type="range" id="svScrub" min="0" max="${N-1}" step="1" value="0" aria-label="拖拉選頁"><div class="scr-tip" id="svTip" hidden></div></div><button class="btn scr-arr" id="svFwd" aria-label="下一頁">▶</button></div>`
-   +(two?`<div class="scr-lab"><span>🔤 英文故事</span><span>🀄 中文故事</span></div>`:'')
+   +(two?`<div class="scr-lab"><span>🔤 英文故事</span><span>🔤🀄 中英故事</span></div>`:'')
    +`<div class="scr-how">👆 拖拉圓點，或按 ◀ ▶ 換頁</div>`;
   const r=$('#svScrub'),tip=$('#svTip');let drag=false,tm=null;
-  const lab=v=>{const pg=v%n,zh=two&&v>=n;return (two?(zh?'中文　':'英文　'):'')+(pg?`第${pg}頁：${zh?STORY[pg].cz:STORY[pg].cap}`:'封面')};
+  const lab=v=>{const pg=v%n,zh=two&&v>=n;return (two?(zh?'中英　':'英文　'):'')+(pg?`第${pg}頁：${zh?STORY[pg].cz:STORY[pg].cap}`:'封面')};
   const showTip=v=>{tip.textContent=lab(v);tip.hidden=false;const p=v/(N-1);tip.style.left=`clamp(0px, calc(${p*100}% - ${tip.offsetWidth/2}px), calc(100% - ${tip.offsetWidth}px))`;$('#svFill').style.width=pct(v)+'%'};
   r.addEventListener('pointerdown',()=>{drag=true;showTip(+r.value)});
   r.addEventListener('input',()=>{drag=true;showTip(+r.value)});
@@ -1572,7 +1576,8 @@ function svScrubSetup(){
 function svShow(i,ph){
   if(ph)CL.phase=ph;
   const tok=++CL.tok;TTS.stop();CL.pg=i;const p=STORY[i];
-  const zhTurn=CL.mode==='all'&&CL.phase==='zh';   // 正在唸中文的那一輪
+  const both=CL.mode==='all'&&CL.phase==='zh';   // 第二輪：每一頁英文唸完，接著唸中文（中英一起說）
+  const zhTurn=false;   // 第二輪畫面和第一輪一樣：英文放大框，中文放圖片下方
   $('#svScene').innerHTML=SCN(i);
   const big=$('#svEn'),low=$('#svZhT');
   big.classList.toggle('ttl',i===0);big.classList.toggle('zhm',zhTurn);
@@ -1586,22 +1591,22 @@ function svShow(i,ph){
     $('#svLb').textContent='中文';low.classList.remove('enlow');low.textContent=p.zh;bw=buildWords(p.en,big);
   }
   $('#svZhW').innerHTML=HINTW;CL.lastW=null;
-  $('#svPg').textContent=(i?`${i} / ${LASTP}`:'封面')+(CL.mode==='all'?(zhTurn?'　中文':'　英文'):'');$('#svSel').value=i;
+  $('#svPg').textContent=(i?`${i} / ${LASTP}`:'封面')+(CL.mode==='all'?(both?'　中英':'　英文'):'');$('#svSel').value=i;
   const N=svSteps(),pos=svPos(),r=$('#svScrub');if(r){r.value=pos;$('#svFill').style.width=(pos/(N-1)*100)+'%'}
-  const nx=$('#svNext');nx.textContent=i<LASTP?'下一頁 ▶':(CL.mode==='all'&&!zhTurn?'中文故事 ▶':'🔁 從頭再聽');nx.classList.remove('pulse');$('#svAgain').classList.remove('pulse');
+  const nx=$('#svNext');nx.textContent=i<LASTP?'下一頁 ▶':(CL.mode==='all'&&!both?'中英故事 ▶':'🔁 從頭再聽');nx.classList.remove('pulse');$('#svAgain').classList.remove('pulse');
   bw.W.forEach(w=>w.el.onclick=e=>{e.stopPropagation();if(!guard(250))return;svWord(w)});
   // 英文：一個字一個字亮起來
   const enIt=enItems(bw,{rm:i===0?.85:1,on:()=>big.classList.add('talk')});   // 一小段一小段唸
   // 中文：唸中文的那一輪，右邊大框亮；「每頁英＋中」時，圖片下方的中文框亮
   const zhIt={t:p.zh,gap:500,on:()=>{if(zhTurn)big.classList.add('talk');else{big.classList.remove('talk');$('#svZh').classList.add('say')}}};
   let it;
-  if(CL.mode==='page')it=[...enIt,zhIt];
+  if(CL.mode==='page'||both)it=[...enIt,zhIt];
   else if(zhTurn)it=[zhIt];
   else it=enIt;
   // 這一頁的音效、角色動作的聲音，放完再開始唸
   const sfxIt={t:'',gap:p.sfx?1300:250,on:()=>{try{if(p.sfx&&PSFX[p.sfx]&&ac())PSFX[p.sfx]()}catch(e){}(p.act||[]).forEach(a=>setTimeout(()=>{if(tok===CL.tok)actSnd(a[1])},a[2]||0))}};
   it=[sfxIt,...it];
-  const theEnd=i===LASTP&&(CL.mode==='page'||zhTurn);
+  const theEnd=i===LASTP&&(CL.mode==='page'||both);
   if(theEnd)it.push({t:'故事說完了！你可以點英文單字，聽聽它的意思；也可以回首頁玩英文遊戲喔！',on:()=>{SFX.jingle();confetti(26,['🎄','❤️','⭐','❄️','🎁'])}});
   CL.done=false;   // 這一頁還沒唸完
   speakSeq(it,()=>{if(tok!==CL.tok)return;CL.done=true;big.classList.remove('talk');const z=$('#svZh');z&&z.classList.remove('say');
@@ -1609,7 +1614,7 @@ function svShow(i,ph){
     const alive=()=>tok===CL.tok&&CURSCR==='class'&&CL.tab===0;
     if(i<LASTP)later(()=>{if(alive())svShow(i+1)},1800);
     // 英文故事唸完了，換中文從封面開始唸
-    else later(()=>{if(!alive())return;speakSeq([{t:'英文故事唸完了！接下來，我們用中文再聽一次。'}],()=>{if(alive())svShow(0,'zh')})},1500);
+    else later(()=>{if(!alive())return;speakSeq([{t:'英文故事唸完了！接下來，我們一頁一頁，先聽英文，再聽中文。'}],()=>{if(alive())svShow(0,'zh')})},1500);
   });
 }
 // 「點英文單字」的提示：按一下，英文字會一閃一閃，告訴小朋友可以點；點過字以後，按這裡可以再聽一次
