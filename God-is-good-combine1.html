@@ -518,6 +518,7 @@ function mc(sb,q,done){/* q:{top,stem,say,opts:[{h,s,v}],ans,why,whySay,cols,big
   sb.innerHTML=(q.inst||'')+`<div class="qcard">${q.top||''}${q.stem?`<div class="stem">${q.stem}</div>`:''}${spk(q.say)}</div><div class="opts c${q.cols||1}">${ord.map((i,k)=>`<button class="opt c${k} ${q.big?'big':''}" data-i="${i}">${q.cols===1?`<span class="k">${L[k]}</span>`:''}${q.opts[i].h}</button>`).join('')}</div>`;
   const optSay=q.noOptSay?'':(q.cols===1?'。選項：'+ord.map((i,k)=>String.fromCharCode(0xE010+k)+'，'+q.opts[i].s).join('；')+'。':'。選項有：'+ord.map(i=>q.opts[i].s).join('，')+'。');
   autoSay(q.say+optSay);const bs=$$('.opt',sb);window.CUR={tap:()=>bs.find(b=>+b.dataset.i===q.ans).click()};
+  window.__AQ={key:bs,el:()=>bs.find(b=>+b.dataset.i===q.ans),active:()=>!locked,reveal:el=>{if(locked)return;first=false;el.classList.add('hint');let gone=false;const go=()=>{if(gone||locked)return;gone=true;el.click()};say('時間到了，答案是這一個。',go);setTimeout(go,3500)}};
   bs.forEach(b=>b.onclick=()=>{if(locked||b.disabled)return;getAC();const i=+b.dataset.i;
     if(i===q.ans){locked=true;b.classList.add('ok');bs.forEach(x=>x.disabled=true);correct(b,first,q.key);if(q.onOk)q.onOk(first);
       feedback(sb,`<div class="ans">${q.opts[i].h}</div><div class="why">${q.why||''}</div>`,q.whySay||q.opts[i].s,done)}
@@ -619,6 +620,7 @@ function gTF(){const n=NQ();const P=TF;
   rounds(sb,items,([st,a,why],done)=>{let first=true,locked=false;
     sb.innerHTML=inst('⭕','句子對，點⭕。句子錯，點❌。','聽句子。對的點圈圈，錯的點叉叉。')+`<div class="qcard"><div class="pic">🤔</div><div class="stem">${T(st)}</div>${spk(st)}</div><div class="tfw"><button class="tfb" data-v="1">⭕<span>${T('對')}</span></button><button class="tfb" data-v="0">❌<span>${T('錯')}</span></button></div>`;
     autoSay(`聽句子。對的點圈圈，錯的點叉叉。${st}`);const bs=$$('.tfb',sb);window.CUR={tap:()=>bs.find(b=>+b.dataset.v===a).click()};
+    window.__AQ={key:bs,el:()=>bs.find(b=>+b.dataset.v===a),active:()=>!locked,reveal:el=>{if(locked)return;first=false;let gone=false;const go=()=>{if(gone||locked)return;gone=true;el.click()};say('時間到了，答案是這一個。',go);setTimeout(go,3500)}};
     bs.forEach(b=>b.onclick=()=>{if(locked||b.disabled)return;getAC();if(+b.dataset.v===a){locked=true;b.classList.add('ok');bs.forEach(x=>x.disabled=true);correct(b,first,'tf:'+st);feedback(sb,`<div class="why">${T(why)}</div>`,why,done)}
       else{first=false;b.classList.add('no');b.disabled=true;sfx('bad');toast('不對喔，再想一想。')}})})}
 
@@ -853,6 +855,7 @@ function verse(){const k=K();let lv=0;const VW=VERSE.words;
       const i=miss[j];const right=VW[i][0];const ds=pick(W.map(x=>x.en).filter(x=>!VW.some(v=>v[0].toLowerCase()===x.toLowerCase())),2).map(x=>i===0?cap(x):x);const ord=shuffle([right].concat(ds));
       $('#vq').innerHTML=`<div class="hint2">${T(`第 ${i+1} 個字是哪一個？`)}</div><div class="opts c3">${ord.map((o,k2)=>`<button class="opt c${k2} en" data-o="${o}">${o}</button>`).join('')}</div>`;say(`第${i+1}個字是哪一個？`);
       window.CUR={tap:()=>$$('#vq .opt').find(b=>b.dataset.o===right).click(),auto:1};
+      {const bsv=$$('#vq .opt');window.__AQ={key:bsv,el:()=>bsv.find(b=>b.dataset.o===right),active:()=>true,reveal:el=>{first=false;let gone=false;const go=()=>{if(gone||!el.isConnected)return;gone=true;el.click()};say('時間到了，答案是這一個。',go);setTimeout(go,3500)}}};
       $$('#vq .opt').forEach(b=>b.onclick=()=>{if(b.disabled)return;if(b.dataset.o===right){sfx('ok');hid=hid.filter(x=>x!==i);draw(i);say(right);j++;later(ask,700)}else{first=false;b.classList.add('no');b.disabled=true;sfx('bad');toast('不是這個，再想想。')}})};ask()}
   autoSay('這是'+TH().jar+'。'+VERSE.en+'。'+VERSE.zh+'。可以聽一聽、跟著唸，再背背看。')}
 
@@ -916,4 +919,25 @@ function settings(){const s=DB.set;const seg=(k,arr)=>`<div class="seg" data-k="
 window.APP={launch,hub,verse,house,badges,notebook,team,settings,title,K,DB:()=>DB,cur:()=>window.CUR};
 applyTheme();mkStages();title();
 </script>
-<script>try{(function(){const fix=()=>{document.querySelectorAll('details.gvguide').forEach(g=>{if(g.dataset.b)return;g.dataset.b=1;const t=g.querySelector('.gtip');let seen=false;try{seen=!!localStorage.getItem('csGuideSeen');localStorage.setItem('csGuideSeen','1')}catch(e){}if(seen&&!window.__gvOpen)g.open=false;window.__gvOpen=g.open;const p=()=>{t.textContent=g.open?'點這裡收起':'點這裡打開';window.__gvOpen=g.open};p();g.addEventListener('toggle',p)})};new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});fix()})()}catch(e){}</script></body></html>
+<script>try{(function(){const fix=()=>{document.querySelectorAll('details.gvguide').forEach(g=>{if(g.dataset.b)return;g.dataset.b=1;const t=g.querySelector('.gtip');let seen=false;try{seen=!!localStorage.getItem('csGuideSeen');localStorage.setItem('csGuideSeen','1')}catch(e){}if(seen&&!window.__gvOpen)g.open=false;window.__gvOpen=g.open;const p=()=>{t.textContent=g.open?'點這裡收起':'點這裡打開';window.__gvOpen=g.open};p();g.addEventListener('toggle',p)})};new MutationObserver(fix).observe(document.documentElement,{childList:true,subtree:true});fix()})()}catch(e){}</script><script>
+/* ===== 5 秒自動出答案：題目和選項都唸完後，小朋友 5 秒都沒有點，就自動出答案（不給星星） ===== */
+(function(){var A={k:null,idle:0,playing:[]};window.AUTO5=A;
+ try{var P=HTMLMediaElement.prototype,op=P.play;P.play=function(){var a=this;if(A.playing.indexOf(a)<0)A.playing.push(a);return op.apply(this,arguments)}}catch(e){}
+ function talking(){try{if(window.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending))return true}catch(e){}
+  for(var i=A.playing.length-1;i>=0;i--){var a=A.playing[i];if(a.paused||a.ended)A.playing.splice(i,1)}return A.playing.length>0}
+ function shown(el){if(!el||!el.isConnected)return false;var r=el.getBoundingClientRect();if(r.width<4||r.height<4)return false;
+  var x=Math.min(innerWidth-1,Math.max(0,r.left+r.width/2)),y=Math.min(innerHeight-1,Math.max(0,r.top+r.height/2)),t=document.elementFromPoint(x,y);
+  return !!t&&(t===el||el.contains(t)||t.contains(el))}
+ addEventListener('pointerdown',function(){A.idle=0},true);addEventListener('keydown',function(){A.idle=0},true);
+ setInterval(function(){var a=null;
+  try{a=window.__AQP?window.__AQP():null;if(!a&&window.__AQ){var q=window.__AQ;if(!q.active||q.active())a={key:q.key,el:q.el(),reveal:q.reveal}}}catch(e){a=null}
+  if(!a){A.k=null;A.idle=0;return}
+  if(a.key!==A.k){A.k=a.key;A.idle=0;return}
+  if(A.idle<0)return;
+  if(!shown(a.el)||document.hidden||talking()){A.idle=0;return}
+  A.idle+=500;
+  if(A.idle>=5000){A.idle=-1;A.n=(A.n||0)+1;try{a.reveal(a.el)}catch(e){}}
+ },500);
+})();
+</script>
+</body></html>
